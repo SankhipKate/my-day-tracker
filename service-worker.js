@@ -1,10 +1,10 @@
-const CACHE_NAME = "my-day-tracker-cloud-v8";
+const CACHE_NAME = "my-day-tracker-cloud-v9";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=1.2.4",
-  "./app.js?v=1.2.4",
-  "./day-plan.js?v=1.2.4",
+  "./styles.css?v=1.2.5",
+  "./app.js?v=1.2.5",
+  "./day-plan.js?v=1.2.5",
   "./supabase-config.js",
   "./manifest.webmanifest",
   "./icons/checklist-180.png",

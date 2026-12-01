@@ -73,7 +73,16 @@ function planRow(hour, slot, item) {
     const time = document.createElement("time");
     time.textContent = intervalLabel(hour, slot?.minutes);
     if (slot?.minutes === 60) row.classList.add("plan-hour");
-    label.append(time);
+    if (slot) {
+      const timeButton = document.createElement("button");
+      timeButton.className = "plan-time";
+      timeButton.onclick = label.onclick;
+      timeButton.append(time);
+      row.append(timeButton);
+      label.setAttribute("aria-label", (item?.title || slot.note) + ", " + time.textContent);
+    } else {
+      label.append(time);
+    }
     row.dataset.startHour = hour;
     if (!slot) {
       row.dataset.freeHour = hour;
@@ -82,10 +91,10 @@ function planRow(hour, slot, item) {
   }
   if (item || slot) {
     const title = document.createElement("span");
-    title.textContent = (done && !slot ? "✓ " : "") + (item?.title || slot?.note || "");
+    title.textContent = item?.title || slot?.note || "";
     label.append(title);
   }
-  if (slot && item) row.append(completionButton(item));
+  if (item) row.append(completionButton(item));
   row.append(label);
   if (item || slot) {
     const grip = document.createElement("button");
