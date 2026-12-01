@@ -290,23 +290,38 @@ async function updateItem(id, input) {
   render();
 }
 
+const pendingChecks = new Set();
+
 async function toggleItem(id) {
-  const item = state.items.find((entry) => entry.id === id);
-  if (!item) return;
+  const item = state.items.find(entry => entry.id === id);
+  if (!item || !currentUser || pendingChecks.has(id)) return;
+  const owner = currentUser.id;
   const today = todayISO();
-  if (item.type === "habit") {
-    item.completionDates = item.completionDates || [];
-    if (item.completionDates.includes(today)) item.completionDates = item.completionDates.filter((date) => date !== today);
-    else item.completionDates.push(today);
-  } else if (item.completedAt) {
-    item.completedAt = null;
-    item.active = true;
-  } else {
-    item.completedAt = today;
-    item.active = false;
+  pendingChecks.add(id);
+  try {
+    const table = supabaseClient.from("tracker_items");
+    let query;
+    if (item.type === "habit") {
+      const dates = item.completionDates || [];
+      const next = dates.includes(today) ? dates.filter(date => date !== today) : [...dates, today];
+      query = table.update({ completion_dates: next }).eq("completion_dates", JSON.stringify(dates));
+    } else {
+      const completed = item.completedAt;
+      query = table.update({ completed_at: completed ? null : today, active: Boolean(completed) });
+      query = completed ? query.eq("completed_at", completed) : query.is("completed_at", null);
+    }
+    const { error } = await query.eq("user_id", owner).eq("id", id).select("id").single();
+    if (error) throw error;
+  } catch (error) {
+    if (currentUser?.id === owner) window.alert("Не удалось сохранить отметку: " + error.message);
+  } finally {
+    try {
+      if (currentUser?.id === owner) await loadCloudState();
+    } finally {
+      pendingChecks.delete(id);
+      render();
+    }
   }
-  await saveItem(item);
-  render();
 }
 
 async function togglePlanToday(id) {
@@ -521,17 +536,28 @@ function renderDone() {
   setEmpty("#doneEmpty", entries.length === 0);
 }
 
+function completionButton(item) {
+  const done = isDoneToday(item);
+  const check = document.createElement("button");
+  check.type = "button";
+  check.className = "check-button";
+  check.disabled = pendingChecks.has(item.id);
+  check.setAttribute("aria-label", (done ? "Снять отметку: " : "Отметить выполнение: ") + item.title);
+  check.setAttribute("aria-pressed", String(done));
+  check.textContent = done ? "✓" : "";
+  check.onclick = async () => {
+    check.disabled = true;
+    try { await toggleItem(item.id); } finally { check.disabled = false; }
+  };
+  return check;
+}
+
 function taskCard(item) {
   const done = isDoneToday(item);
   const planned = isPlannedToday(item);
   const card = document.createElement("article");
   card.className = `task-card is-${item.type}${done ? " is-done" : ""}${planned ? " is-planned-today" : ""}`;
-  const check = document.createElement("button");
-  check.className = "check-button";
-  check.type = "button";
-  check.setAttribute("aria-label", done ? "Вернуть в активные" : "Отметить выполненной");
-  check.textContent = done ? "✓" : "";
-  check.addEventListener("click", () => toggleItem(item.id));
+  const check = completionButton(item);
   const main = document.createElement("div");
   main.className = "task-main";
   const title = document.createElement("p");
