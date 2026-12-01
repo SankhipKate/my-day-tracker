@@ -75,11 +75,17 @@ function planRow(hour, slot, item) {
     if (slot?.minutes === 60) row.classList.add("plan-hour");
     label.append(time);
     row.dataset.startHour = hour;
-    if (!slot) row.dataset.freeHour = hour;
+    if (!slot) {
+      row.dataset.freeHour = hour;
+      label.setAttribute("aria-label", "Добавить запись на " + time.textContent);
+    }
   }
-  const title = document.createElement("span");
-  title.textContent = (done ? "✓ " : "") + (item?.title || slot?.note || "Свободно");
-  label.append(title);
+  if (item || slot) {
+    const title = document.createElement("span");
+    title.textContent = (done && !slot ? "✓ " : "") + (item?.title || slot?.note || "");
+    label.append(title);
+  }
+  if (slot && item) row.append(completionButton(item));
   row.append(label);
   if (item || slot) {
     const grip = document.createElement("button");
@@ -155,7 +161,7 @@ function bindSlotDrag(row, grip, edit) {
     };
   }
   row.addEventListener("touchstart", start => {
-    if (start.touches.length !== 1) return;
+    if (start.touches.length !== 1 || start.target.closest(".check-button")) return;
     const touch = start.changedTouches[0];
     const onGrip = grip.contains(start.target);
     const gesture = begin(touch.clientX, touch.clientY, onGrip);
